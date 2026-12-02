@@ -274,6 +274,7 @@
   }
   function adicionar(p, cor, tamanho) {
     carrinho.adicionar(p.id, cor, tamanho, 1, estoque(p, cor, tamanho));
+    eventoMeta('AddToCart', { content_ids: [p.id], content_name: p.name, content_type: 'product', value: preco(p) / 100, currency: 'BRL' });
     abrirSacola();
     sacolaTitulo.textContent = 'Produto adicionado à sacola';
     sacolaCorpo.innerHTML = '<div class="linha"><img src="' + esc(fotoCor(p, cor)) + '" alt="" width="72" height="90"><div class="linha-info">' + linhaHTML(p, cor, tamanho) + '</div></div>' +
@@ -339,9 +340,58 @@
       .then(function () { clearTimeout(espera); mostrar(); });
   })();
 
+  /* Pixel da Meta, ligado só depois que o cliente aceita os cookies (LGPD).
+     A escolha fica no navegador (ellize:cookies = aceito | recusado); a Política de Privacidade explica. */
+  var PIXEL_META = '1134892008316300';
+  var CHAVE_COOKIES = 'ellize:cookies';
+  function escolhaCookies() { try { return localStorage.getItem(CHAVE_COOKIES); } catch (e) { return null; } }
+  function guardarEscolha(valor) { try { localStorage.setItem(CHAVE_COOKIES, valor); } catch (e) {} }
+  function carregarPixel() {
+    if (window.fbq || new URLSearchParams(location.search).get('previa')) return;
+    /* Código padrão da Meta */
+    var f = window, n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+    if (!f._fbq) f._fbq = n;
+    n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    document.head.appendChild(s);
+    f.fbq('init', PIXEL_META);
+    f.fbq('track', 'PageView');
+    (window.__eventosPendentes || []).forEach(function (e) { f.fbq('track', e[0], e[1]); });
+    window.__eventosPendentes = [];
+  }
+  // Eventos do site: só chegam à Meta com o aceite; antes disso ficam guardados até a pessoa decidir nesta página.
+  function eventoMeta(nome, dados) {
+    if (window.fbq) { window.fbq('track', nome, dados || {}); return; }
+    if (escolhaCookies() === null) (window.__eventosPendentes = window.__eventosPendentes || []).push([nome, dados || {}]);
+  }
+  function avisoCookies() {
+    if (escolhaCookies() !== null || new URLSearchParams(location.search).get('previa')) return;
+    var aviso = document.createElement('div');
+    aviso.className = 'aviso-cookies';
+    aviso.setAttribute('role', 'dialog');
+    aviso.setAttribute('aria-label', 'Aviso de cookies');
+    aviso.innerHTML = '<p>Usamos cookies para medir nossos anúncios e melhorar sua experiência. Saiba mais na ' +
+      '<a href="privacidade.html">Política de Privacidade</a>.</p>' +
+      '<div class="aviso-cookies-botoes"><button class="botao botao-linha" type="button" data-cookies="recusado">Recusar</button>' +
+      '<button class="botao botao-vinho" type="button" data-cookies="aceito">Aceitar</button></div>';
+    aviso.addEventListener('click', function (evento) {
+      var botao = evento.target.closest('[data-cookies]');
+      if (!botao) return;
+      guardarEscolha(botao.dataset.cookies);
+      aviso.remove();
+      if (botao.dataset.cookies === 'aceito') carregarPixel();
+      else window.__eventosPendentes = [];
+    });
+    document.body.appendChild(aviso);
+  }
+  if (escolhaCookies() === 'aceito') carregarPixel();
+  avisoCookies();
+
   window.Ellize = {
     config: CONFIG, esc: esc, dinheiro: dinheiro, icone: icone,
-    produtos: produtos, categorias: categorias, sugestoes: sugestoes, adicionar: adicionar, registrarVisita: registrarVisita,
+    produtos: produtos, categorias: categorias, sugestoes: sugestoes, adicionar: adicionar, registrarVisita: registrarVisita, eventoMeta: eventoMeta,
     preco: preco, precoPix: precoPix, emPromocao: emPromocao, estoque: estoque, esgotado: esgotado, precoHTML: precoHTML,
     cores: cores, temCores: temCores, estoqueCor: estoqueCor, estoqueTamanho: estoqueTamanho, corHex: corHex, variacao: variacao, fotoCor: fotoCor
   };

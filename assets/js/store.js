@@ -246,6 +246,7 @@
       if (!p) { alvo.innerHTML = naoAchou; return; }
       document.title = p.name + ' | Ellize Collection';
       window.Ellize.registrarVisita(p.tags);
+      window.Ellize.eventoMeta('ViewContent', { content_ids: [p.id], content_name: p.name, content_type: 'product', value: preco(p) / 100, currency: 'BRL' });
       var categoria = p.tags.filter(function (t) { return NOMES[t]; }).pop();
       $('#trilha').innerHTML = trilha([['Início', 'index.html'], ['Novidades', 'loja.html']]
         .concat(categoria ? [[NOMES[categoria], 'loja.html?c=' + categoria]] : []).concat([[p.name]]));
@@ -684,6 +685,10 @@
           return;
         }
         var pedido = resposta.data;
+        window.Ellize.eventoMeta('InitiateCheckout', {
+          content_ids: linhas.map(function (i) { return i.id; }), content_type: 'product',
+          num_items: linhas.reduce(function (s, i) { return s + i.qty; }, 0), value: pedido.total_cents / 100, currency: 'BRL'
+        });
         var salvar = entrega.kind === 'retirada' ? Promise.resolve() : salvarEnderecoNovo(form);
         if (pedido.total_cents === 0) {
           carrinho.salvar([]);
@@ -1440,6 +1445,15 @@
       var compras = '<a class="botao botao-linha" href="conta.html">Ver minhas compras</a>';
       window.scrollTo(0, 0);
       if (res.status === 'approved') {
+        // Compra para a Meta, uma vez por pedido neste navegador.
+        var chaveCompra = 'ellize:compra:' + o.id;
+        var jaContada = false;
+        try { jaContada = !!localStorage.getItem(chaveCompra); localStorage.setItem(chaveCompra, '1'); } catch (e) {}
+        if (!jaContada) window.Ellize.eventoMeta('Purchase', {
+          content_ids: (o.order_items || []).map(function (i) { return i.product_id; }), content_type: 'product',
+          num_items: (o.order_items || []).reduce(function (s, i) { return s + i.quantity; }, 0),
+          value: o.total_cents / 100, currency: 'BRL'
+        });
         alvo.innerHTML = '<div class="estado estado-sucesso">' + etiqueta + '<h2>Pagamento aprovado</h2>' +
           '<p>Recebemos o seu pagamento. Você acompanha o pedido em Minhas compras.</p>' + compras + '</div>';
         return;

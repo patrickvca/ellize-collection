@@ -248,6 +248,18 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 24px); }
   font-size: 0.8125rem; opacity: 0.8;
 }
 
+/* Aviso de cookies */
+.aviso-cookies {
+  position: fixed; left: var(--gutter); right: var(--gutter); bottom: 1rem; z-index: 60;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem;
+  max-width: 760px; margin-inline: auto; padding: 1rem 1.25rem; border-radius: var(--raio-m);
+  background: var(--creme); color: var(--tinta); box-shadow: 0 16px 40px rgb(44 7 10 / 0.3);
+}
+.aviso-cookies p { flex: 1 1 280px; margin: 0; font-size: 0.9375rem; }
+.aviso-cookies a { color: var(--vinho); text-decoration: underline; }
+.aviso-cookies-botoes { display: flex; gap: 0.5rem; }
+.aviso-cookies .botao { min-height: 40px; padding-inline: 1.125rem; }
+
 /* WhatsApp flutuante */
 .fab {
   position: fixed; right: var(--gutter); bottom: 1.25rem; z-index: 40;
