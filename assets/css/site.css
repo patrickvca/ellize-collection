@@ -139,8 +139,10 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 24px); }
 @keyframes faixa-passa { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .hero-faixa div { animation: none; } }
 @media (max-width: 899.98px) {
-  .hero { grid-template-columns: minmax(0, 1fr); padding-bottom: 5.5rem; }
-  .hero::before { inset: auto 0 0; height: calc(min(112vw, 520px) + 7rem); clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 100%); }
+  .hero { grid-template-columns: minmax(0, 1fr); padding-top: calc(var(--header-h) + 2rem); padding-bottom: 5.5rem; }
+  /* No celular as fotos vêm primeiro, com o fundo vinho atrás delas no topo. */
+  .hero::before { inset: 0 0 auto; height: calc(var(--header-h) + min(112vw, 520px) + 5rem); clip-path: polygon(0 0, 100% 0, 100% 92%, 0 100%); }
+  .hero-fotos { order: -1; margin-bottom: 1.5rem; }
   .hero-conteudo { justify-items: center; text-align: center; }
   .hero-logo { width: min(100%, 220px); }
   .hero-acoes { justify-content: center; }
