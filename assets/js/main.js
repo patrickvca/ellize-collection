@@ -340,12 +340,9 @@
       .then(function () { clearTimeout(espera); mostrar(); });
   })();
 
-  /* Pixel da Meta, ligado só depois que o cliente aceita os cookies (LGPD).
-     A escolha fica no navegador (ellize:cookies = aceito | recusado); a Política de Privacidade explica. */
+  /* Pixel da Meta: carrega em todas as páginas da loja (o painel não usa main.js).
+     Não carrega dentro da prévia do banner no painel (?previa=...). */
   var PIXEL_META = '1134892008316300';
-  var CHAVE_COOKIES = 'ellize:cookies';
-  function escolhaCookies() { try { return localStorage.getItem(CHAVE_COOKIES); } catch (e) { return null; } }
-  function guardarEscolha(valor) { try { localStorage.setItem(CHAVE_COOKIES, valor); } catch (e) {} }
   function carregarPixel() {
     if (window.fbq || new URLSearchParams(location.search).get('previa')) return;
     /* Código padrão da Meta */
@@ -358,36 +355,11 @@
     document.head.appendChild(s);
     f.fbq('init', PIXEL_META);
     f.fbq('track', 'PageView');
-    (window.__eventosPendentes || []).forEach(function (e) { f.fbq('track', e[0], e[1]); });
-    window.__eventosPendentes = [];
   }
-  // Eventos do site: só chegam à Meta com o aceite; antes disso ficam guardados até a pessoa decidir nesta página.
   function eventoMeta(nome, dados) {
-    if (window.fbq) { window.fbq('track', nome, dados || {}); return; }
-    if (escolhaCookies() === null) (window.__eventosPendentes = window.__eventosPendentes || []).push([nome, dados || {}]);
+    if (window.fbq) window.fbq('track', nome, dados || {});
   }
-  function avisoCookies() {
-    if (escolhaCookies() !== null || new URLSearchParams(location.search).get('previa')) return;
-    var aviso = document.createElement('div');
-    aviso.className = 'aviso-cookies';
-    aviso.setAttribute('role', 'dialog');
-    aviso.setAttribute('aria-label', 'Aviso de cookies');
-    aviso.innerHTML = '<p>Usamos cookies para medir nossos anúncios e melhorar sua experiência. Saiba mais na ' +
-      '<a href="privacidade.html">Política de Privacidade</a>.</p>' +
-      '<div class="aviso-cookies-botoes"><button class="botao botao-linha" type="button" data-cookies="recusado">Recusar</button>' +
-      '<button class="botao botao-vinho" type="button" data-cookies="aceito">Aceitar</button></div>';
-    aviso.addEventListener('click', function (evento) {
-      var botao = evento.target.closest('[data-cookies]');
-      if (!botao) return;
-      guardarEscolha(botao.dataset.cookies);
-      aviso.remove();
-      if (botao.dataset.cookies === 'aceito') carregarPixel();
-      else window.__eventosPendentes = [];
-    });
-    document.body.appendChild(aviso);
-  }
-  if (escolhaCookies() === 'aceito') carregarPixel();
-  avisoCookies();
+  carregarPixel();
 
   window.Ellize = {
     config: CONFIG, esc: esc, dinheiro: dinheiro, icone: icone,
