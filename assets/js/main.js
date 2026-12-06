@@ -342,7 +342,7 @@
 
   /* Pixel da Meta: carrega em todas as páginas da loja (o painel não usa main.js).
      Não carrega dentro da prévia do banner no painel (?previa=...). */
-  var PIXEL_META = '1134892008316300';
+  var PIXEL_META = '2030341341132564';
   function carregarPixel() {
     if (window.fbq || new URLSearchParams(location.search).get('previa')) return;
     /* Código padrão da Meta */
