@@ -33,6 +33,21 @@
     var achada = cores(p).filter(function (c) { return c.name === cor; })[0];
     return (achada && achada.image) || p.image;
   }
+  // Miniatura salva ao lado da foto (uuid-mini.jpg); se faltar, volta para a original.
+  function mini(url) {
+    return /\/object\/public\/produtos\/[^/?#]+\.(jpe?g|webp|png)$/i.test(url || '') && !/-mini\.jpg$/i.test(url)
+      ? url.replace(/\.(jpe?g|webp|png)$/i, '-mini.jpg') : url;
+  }
+  function fotoMini(url) {
+    var m = mini(url);
+    return 'src="' + esc(m) + '"' + (m !== url ? ' data-original="' + esc(url) + '"' : '');
+  }
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (img && img.tagName === 'IMG' && img.dataset.original && img.getAttribute('src') !== img.dataset.original) {
+      img.src = img.dataset.original;
+    }
+  }, true);
   function corHex(c) { return /^#[0-9a-f]{6}$/i.test(c.hex || '') ? c.hex : '#d6d1c6'; }
   function variacao(cor, tamanho) { return (cor && cor !== 'Única' ? 'Cor ' + esc(cor) + ' · ' : '') + 'Tamanho ' + esc(tamanho); }
   function precoHTML(p) {
@@ -101,7 +116,7 @@
   }
   function vitrine(lista) {
     return '<div class="vitrine-grade">' + lista.map(function (p) {
-      return '<a class="vitrine-item" href="produto.html?p=' + encodeURIComponent(p.slug) + '"><img src="' + esc(p.image) + '" alt="" width="160" height="200" loading="lazy">' +
+      return '<a class="vitrine-item" href="produto.html?p=' + encodeURIComponent(p.slug) + '"><img ' + fotoMini(p.image) + ' alt="" width="160" height="200" loading="lazy">' +
         '<span>' + esc(p.name) + '</span><span>' + precoHTML(p) + '</span></a>';
     }).join('') + '</div>';
   }
@@ -250,7 +265,7 @@
       var totalPix = validos.reduce(function (soma, i) { return soma + i.qty * precoPix(mapa[i.id]); }, 0);
       sacolaCorpo.innerHTML = '<ul class="linhas">' + validos.map(function (i, n) {
         var p = mapa[i.id];
-        return '<li class="linha"><img src="' + esc(fotoCor(p, i.color)) + '" alt="" width="72" height="90"><div class="linha-info">' + linhaHTML(p, i.color, i.size) + '</div>' +
+        return '<li class="linha"><img ' + fotoMini(fotoCor(p, i.color)) + ' alt="" width="72" height="90"><div class="linha-info">' + linhaHTML(p, i.color, i.size) + '</div>' +
           '<div class="linha-acoes"><div class="passo">' +
           '<button type="button" data-acao="menos" data-n="' + n + '" aria-label="Diminuir quantidade de ' + esc(p.name) + '"' + (i.qty <= 1 ? ' disabled' : '') + '>−</button>' +
           '<span aria-live="polite">' + i.qty + '</span>' +
@@ -277,7 +292,7 @@
     eventoMeta('AddToCart', { content_ids: [p.id], content_name: p.name, content_type: 'product', value: preco(p) / 100, currency: 'BRL' });
     abrirSacola();
     sacolaTitulo.textContent = 'Produto adicionado à sacola';
-    sacolaCorpo.innerHTML = '<div class="linha"><img src="' + esc(fotoCor(p, cor)) + '" alt="" width="72" height="90"><div class="linha-info">' + linhaHTML(p, cor, tamanho) + '</div></div>' +
+    sacolaCorpo.innerHTML = '<div class="linha"><img ' + fotoMini(fotoCor(p, cor)) + ' alt="" width="72" height="90"><div class="linha-info">' + linhaHTML(p, cor, tamanho) + '</div></div>' +
       '<div class="sacola-sugestao" id="sacola-sugestao" hidden><h3>Você pode gostar</h3></div>';
     sacolaRodape.innerHTML = '<button class="botao botao-vinho botao-largo" type="button" data-ver-sacola>Ver sacola</button>';
     produtos().then(function (todos) {
@@ -365,7 +380,7 @@
     config: CONFIG, esc: esc, dinheiro: dinheiro, icone: icone,
     produtos: produtos, categorias: categorias, sugestoes: sugestoes, adicionar: adicionar, registrarVisita: registrarVisita, eventoMeta: eventoMeta,
     preco: preco, precoPix: precoPix, emPromocao: emPromocao, estoque: estoque, esgotado: esgotado, precoHTML: precoHTML,
-    cores: cores, temCores: temCores, estoqueCor: estoqueCor, estoqueTamanho: estoqueTamanho, corHex: corHex, variacao: variacao, fotoCor: fotoCor
+    cores: cores, temCores: temCores, estoqueCor: estoqueCor, estoqueTamanho: estoqueTamanho, corHex: corHex, variacao: variacao, fotoCor: fotoCor, mini: mini, fotoMini: fotoMini
   };
 
   /* Menu e submenus */

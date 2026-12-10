@@ -336,7 +336,10 @@
   }
   function removerFoto(url) {
     var nome = nomeDaFoto(url);
-    return nome ? sb.storage.from(BUCKET).remove([nome]) : Promise.resolve();
+    if (!nome) return Promise.resolve();
+    var nomes = [nome];
+    if (/\.(jpe?g|webp|png)$/i.test(nome) && !/-mini\.jpg$/i.test(nome)) nomes.push(nome.replace(/\.(jpe?g|webp|png)$/i, '-mini.jpg'));
+    return sb.storage.from(BUCKET).remove(nomes);
   }
   function fotosDaCor(c) { return c.images && c.images.length ? c.images : (c.image ? [c.image] : []); }
   function arquivosDoProduto(p) {
@@ -773,7 +776,7 @@
   });
   function enviarVideo(arquivo) {
     var nome = crypto.randomUUID() + '.' + VIDEO_TIPOS[arquivo.type];
-    return sb.storage.from(BUCKET).upload(nome, arquivo, { contentType: arquivo.type }).then(function (r) {
+    return sb.storage.from(BUCKET).upload(nome, arquivo, { contentType: arquivo.type, cacheControl: CACHE_FOTO }).then(function (r) {
       if (r.error) throw r.error;
       return sb.storage.from(BUCKET).getPublicUrl(nome).data.publicUrl;
     });
@@ -1090,13 +1093,33 @@
       });
     });
   }
+  var CACHE_FOTO = '31536000';
+  var MINI_LARGURA = 480;
+  // Versão pequena para a vitrine e a sacola; o site acha pelo nome (uuid-mini.jpg).
+  function gerarMini(blob) {
+    return createImageBitmap(blob).then(function (imagem) {
+      var tela = document.createElement('canvas');
+      tela.width = Math.min(MINI_LARGURA, imagem.width);
+      tela.height = Math.round(tela.width * imagem.height / imagem.width);
+      var pincel = tela.getContext('2d');
+      pincel.fillStyle = '#ffffff';
+      pincel.fillRect(0, 0, tela.width, tela.height);
+      pincel.imageSmoothingQuality = 'high';
+      pincel.drawImage(imagem, 0, 0, tela.width, tela.height);
+      return new Promise(function (resolver) { tela.toBlob(resolver, 'image/jpeg', 0.82); });
+    });
+  }
   function enviarFoto(arquivo) {
     if (!arquivo) return Promise.resolve(null);
     return padronizarFoto(arquivo).then(function (blob) {
-      var nome = crypto.randomUUID() + (blob.type === 'image/webp' ? '.webp' : '.jpg');
-      return sb.storage.from(BUCKET).upload(nome, blob, { contentType: blob.type }).then(function (r) {
+      var id = crypto.randomUUID();
+      var nome = id + (blob.type === 'image/webp' ? '.webp' : '.jpg');
+      var miniatura = gerarMini(blob).then(function (pequena) {
+        return pequena && sb.storage.from(BUCKET).upload(id + '-mini.jpg', pequena, { contentType: 'image/jpeg', cacheControl: CACHE_FOTO });
+      }).catch(function () { return null; });
+      return sb.storage.from(BUCKET).upload(nome, blob, { contentType: blob.type, cacheControl: CACHE_FOTO }).then(function (r) {
         if (r.error) throw r.error;
-        return sb.storage.from(BUCKET).getPublicUrl(nome).data.publicUrl;
+        return miniatura.then(function () { return sb.storage.from(BUCKET).getPublicUrl(nome).data.publicUrl; });
       });
     });
   }

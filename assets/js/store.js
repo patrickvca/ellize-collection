@@ -36,6 +36,7 @@
   var corHex = window.Ellize.corHex;
   var variacao = window.Ellize.variacao;
   var fotoCor = window.Ellize.fotoCor;
+  var fotoMini = window.Ellize.fotoMini;
   function $(seletor) { return document.querySelector(seletor); }
   function estado(titulo, texto, acao) {
     return '<div class="estado"><h2>' + esc(titulo) + '</h2>' + (texto ? '<p>' + esc(texto) + '</p>' : '') + (acao || '') + '</div>';
@@ -133,7 +134,7 @@
     var pontos = temCores(p) ? '<span class="pontos-cor" aria-label="Cores: ' + esc(cores(p).map(function (c) { return c.name; }).join(', ')) + '">' +
       cores(p).map(function (c) { return '<i style="background:' + corHex(c) + '"></i>'; }).join('') + '</span>' : '';
     return '<article class="produto" data-id="' + esc(p.id) + '">' +
-      '<div class="produto-foto"><a href="' + link + '" tabindex="-1" aria-hidden="true"><img src="' + esc(p.image) + '" alt="" width="800" height="1000" loading="lazy"></a>' + selo(p) +
+      '<div class="produto-foto"><a href="' + link + '" tabindex="-1" aria-hidden="true"><img ' + fotoMini(p.image) + ' alt="" width="800" height="1000" loading="lazy"></a>' + selo(p) +
       rapida + '</div>' +
       '<a class="produto-info" href="' + link + '"><span class="produto-nome">' + esc(p.name) + '</span>' +
       '<span class="produto-preco">' + precoHTML(p) + '</span>' + pontos + '</a></article>';
@@ -333,7 +334,7 @@
         $('#galeria-miniaturas').innerHTML = midias.length > 1 ? midias.map(function (m, i) {
           return '<button type="button" class="miniatura' + (m.tipo === 'video' ? ' miniatura-video' : '') + '" data-midia="' + i + '" aria-label="' +
             (m.tipo === 'video' ? 'Ver vídeo ' + (i + 1) : 'Ver foto ' + (i - videos.length + 1)) + '">' +
-            (m.tipo === 'video' ? '<video src="' + esc(m.url) + '#t=0.5" muted playsinline preload="metadata"></video>' : '<img src="' + esc(m.url) + '" alt="" width="80" height="100" loading="lazy">') + '</button>';
+            (m.tipo === 'video' ? '<video src="' + esc(m.url) + '#t=0.5" muted playsinline preload="metadata"></video>' : '<img ' + fotoMini(m.url) + ' alt="" width="80" height="100" loading="lazy">') + '</button>';
         }).join('') : '';
         mostrar(comecarNaFoto ? videos.length : 0);
       }
@@ -440,7 +441,7 @@
       if (!linhas.length) { desenharVazio(); return; }
       $('#itens').innerHTML = linhas.map(function (i, n) {
         var p = produtos[i.id];
-        return '<li class="linha"><img src="' + esc(fotoCor(p, i.color)) + '" alt="" width="96" height="120">' +
+        return '<li class="linha"><img ' + fotoMini(fotoCor(p, i.color)) + ' alt="" width="96" height="120">' +
           '<div class="linha-info"><a href="produto.html?p=' + encodeURIComponent(p.slug) + '">' + esc(p.name) + '</a>' +
           '<span>' + variacao(i.color, i.size) + '</span><span>' + precoHTML(p) + '</span></div>' +
           '<div class="linha-acoes"><div class="passo">' +
