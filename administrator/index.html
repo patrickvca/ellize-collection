@@ -7,8 +7,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#2c070a">
   <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/css/tokens.css?v=20261210a">
-  <link rel="stylesheet" href="admin.css?v=20261210a">
+  <link rel="stylesheet" href="../assets/css/tokens.css?v=20261210b">
+  <link rel="stylesheet" href="admin.css?v=20261210b">
 </head>
 <body>
   <main class="login" id="tela-login" hidden>
@@ -183,7 +183,7 @@
         <p class="mensagem mensagem-erro" id="foto-erro" role="alert" hidden></p>
         <div class="videos-campo">
           <strong>Vídeos</strong>
-          <p class="foto-dica">MP4 ou WebM de até 50 MB, até 3 vídeos. Eles aparecem antes das fotos na página do produto. A foto principal continua sendo a capa na loja.</p>
+          <p class="foto-dica">MP4, MOV ou WebM, até 3 vídeos. Ao adicionar, você escolhe o enquadramento: recortar ou mostrar o vídeo inteiro. O vídeo é comprimido para carregar rápido. Eles aparecem antes das fotos na página do produto. A foto principal continua sendo a capa na loja.</p>
           <div class="videos-lista" id="videos-lista"></div>
           <label class="foto-botao">
             <input id="video" type="file" accept="video/mp4,video/webm,video/quicktime" multiple>
@@ -235,8 +235,9 @@
   <dialog class="editor recorte" id="recorte" aria-labelledby="recorte-titulo">
     <div class="editor-topo"><h2 id="recorte-titulo">Enquadrar a foto</h2></div>
     <div class="editor-corpo">
-      <p class="dica">Arraste a foto para escolher a parte que aparece. Use o zoom para aproximar ou afastar; afastando, sobra fundo branco em volta.</p>
-      <div class="recorte-moldura" id="recorte-moldura"><img id="recorte-imagem" alt="Foto sendo enquadrada" draggable="false"></div>
+      <p class="dica" id="recorte-dica">Arraste a foto para escolher a parte que aparece. Use o zoom para aproximar ou afastar; afastando, sobra fundo branco em volta.</p>
+      <div class="recorte-moldura" id="recorte-moldura"><img id="recorte-imagem" alt="Foto sendo enquadrada" draggable="false"><video id="recorte-video" muted playsinline hidden></video></div>
+      <label class="recorte-progresso" id="recorte-progresso-rotulo">Preparando o vídeo… mantenha esta janela aberta.<progress id="recorte-progresso" max="1" value="0" hidden></progress></label>
       <label class="recorte-zoom">Zoom<input id="recorte-zoom" type="range" min="0" max="1000" value="0" aria-label="Zoom da foto"></label>
       <div class="recorte-atalhos">
         <button class="botao-texto" type="button" data-recorte="inteira">Mostrar a foto inteira</button>
@@ -292,6 +293,6 @@
   <div class="aviso" id="aviso" role="status" hidden></div>
 
   <script src="../assets/vendor/supabase-2.119.0.js" defer></script>
-  <script src="admin.js?v=20261210a" defer></script>
+  <script src="admin.js?v=20261210b" defer></script>
 </body>
 </html>

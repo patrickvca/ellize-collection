@@ -283,7 +283,14 @@ body.arrastando-categoria, body.arrastando-categoria * { cursor: grabbing !impor
 .recorte { width: min(440px, calc(100% - 24px)); }
 .recorte-moldura { position: relative; width: min(100%, 320px); aspect-ratio: 4 / 5; margin-inline: auto; overflow: hidden; border-radius: var(--raio-s); background: #fff; box-shadow: 0 0 0 1px var(--linha); cursor: grab; touch-action: none; user-select: none; }
 .recorte-moldura:active { cursor: grabbing; }
-.recorte-moldura img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.recorte-moldura img, .recorte-moldura video { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.recorte-moldura video[hidden], .recorte-moldura img[hidden] { display: none; }
+.recorte-progresso { display: none; gap: 0.35rem; font-size: 0.875rem; text-align: center; }
+.recorte.gravando .recorte-progresso { display: grid; }
+.recorte-progresso progress { width: 100%; height: 8px; accent-color: var(--vinho); }
+.recorte.gravando .recorte-moldura { pointer-events: none; }
+.recorte.gravando .recorte-zoom, .recorte.gravando .recorte-atalhos { opacity: 0.4; pointer-events: none; }
+.video-ajustar { display: block; width: 100%; margin-top: 0.25rem; padding: 0.2rem 0; border: 1px solid var(--linha); border-radius: var(--raio-s); background: #fff; font: inherit; font-size: 0.75rem; cursor: pointer; }
 .recorte-zoom { display: grid; gap: 0.25rem; font-size: 0.875rem; }
 .recorte-zoom input { width: 100%; accent-color: var(--vinho); }
 .recorte-atalhos { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1rem; }

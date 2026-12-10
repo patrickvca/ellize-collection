@@ -24,6 +24,9 @@
   var VIDEO_MAX_BYTES = 50 * 1024 * 1024;
   var VIDEO_TIPOS = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
   var VIDEOS_MAX = 3;
+  var VIDEO_ENTRADA_MAX = 300 * 1024 * 1024;
+  var VIDEO_LARGURA = 720;
+  var VIDEO_TAXA = 2500000;
   var videos = [];
   var fotosGerais = [];
   var modoFotos = 'geral';
@@ -746,13 +749,15 @@
   function desenharVideos() {
     $('#videos-lista').innerHTML = videos.map(function (v, i) {
       return '<div class="video-item"><video src="' + esc(v.previa || v.url) + '" muted playsinline preload="metadata"></video>' +
-        '<button class="foto-tirar" type="button" data-tirar-video="' + i + '" aria-label="Remover vídeo ' + (i + 1) + '">×</button></div>';
+        '<button class="foto-tirar" type="button" data-tirar-video="' + i + '" aria-label="Remover vídeo ' + (i + 1) + '">×</button>' +
+        '<button class="video-ajustar" type="button" data-ajustar-video="' + i + '">Ajustar</button></div>';
     }).join('');
   }
   function videoValido(arquivo) {
-    var ok = !!VIDEO_TIPOS[arquivo.type] && arquivo.size <= VIDEO_MAX_BYTES;
+    var limite = gravadorVideo() ? VIDEO_ENTRADA_MAX : VIDEO_MAX_BYTES;
+    var ok = !!VIDEO_TIPOS[arquivo.type] && arquivo.size <= limite;
     var erro = $('#foto-erro');
-    erro.textContent = 'Use um vídeo MP4 ou WebM de até 50 MB.';
+    erro.textContent = 'Use um vídeo MP4, MOV ou WebM de até ' + Math.round(limite / 1048576) + ' MB.';
     erro.hidden = ok;
     return ok;
   }
@@ -765,17 +770,41 @@
       $('#foto-erro').hidden = false;
       arquivos = arquivos.slice(0, Math.max(espaco, 0));
     }
-    arquivos.forEach(function (arquivo) { videos.push({ arquivo: arquivo, previa: URL.createObjectURL(arquivo) }); });
-    desenharVideos();
+    arquivos.forEach(function (arquivo, i) {
+      var conta = arquivos.length > 1 ? 'Vídeo ' + (i + 1) + ' de ' + arquivos.length : '';
+      enquadrarVideo(arquivo, conta).then(function (pronto) {
+        if (!pronto) return;
+        if (pronto.size > VIDEO_MAX_BYTES) {
+          $('#foto-erro').textContent = 'O vídeo ficou maior que 50 MB. Use um vídeo mais curto.';
+          $('#foto-erro').hidden = false;
+          return;
+        }
+        videos.push({ arquivo: pronto, previa: URL.createObjectURL(pronto) });
+        desenharVideos();
+      });
+    });
   });
   $('#videos-lista').addEventListener('click', function (evento) {
+    var ajustar = evento.target.closest('[data-ajustar-video]');
+    if (ajustar) {
+      var indice = +ajustar.dataset.ajustarVideo;
+      var atual = videos[indice];
+      if (!gravadorVideo()) { avisar('Este navegador não consegue ajustar vídeos. Use o Chrome ou o Safari atualizados.'); return; }
+      enquadrarVideo(atual.arquivo || atual.url).then(function (pronto) {
+        if (!pronto || videos[indice] !== atual) return;
+        if (atual.previa) URL.revokeObjectURL(atual.previa);
+        videos[indice] = { arquivo: pronto, previa: URL.createObjectURL(pronto) };
+        desenharVideos();
+      });
+      return;
+    }
     var tirar = evento.target.closest('[data-tirar-video]');
     if (!tirar) return;
     videos.splice(+tirar.dataset.tirarVideo, 1);
     desenharVideos();
   });
   function enviarVideo(arquivo) {
-    var nome = crypto.randomUUID() + '.' + VIDEO_TIPOS[arquivo.type];
+    var nome = crypto.randomUUID() + '.' + VIDEO_TIPOS[arquivo.type.split(';')[0]];
     return sb.storage.from(BUCKET).upload(nome, arquivo, { contentType: arquivo.type, cacheControl: CACHE_FOTO }).then(function (r) {
       if (r.error) throw r.error;
       return sb.storage.from(BUCKET).getPublicUrl(nome).data.publicUrl;
@@ -942,6 +971,8 @@
   var recorte = $('#recorte');
   var rMoldura = $('#recorte-moldura');
   var rImagem = $('#recorte-imagem');
+  var rVideo = $('#recorte-video');
+  var rMidia = rImagem;
   var rZoom = $('#recorte-zoom');
   var rEstado = null;
   var rToques = {};
@@ -950,9 +981,9 @@
     var lw = e.iw * e.s, lh = e.ih * e.s;
     e.x = Math.min(Math.max(e.x, Math.min(0, e.W - lw)), Math.max(0, e.W - lw));
     e.y = Math.min(Math.max(e.y, Math.min(0, e.H - lh)), Math.max(0, e.H - lh));
-    rImagem.style.width = lw + 'px';
-    rImagem.style.height = lh + 'px';
-    rImagem.style.transform = 'translate(' + e.x + 'px,' + e.y + 'px)';
+    rMidia.style.width = lw + 'px';
+    rMidia.style.height = lh + 'px';
+    rMidia.style.transform = 'translate(' + e.x + 'px,' + e.y + 'px)';
   }
   function rEscala(nova, cx, cy) {
     var e = rEstado;
@@ -1017,6 +1048,7 @@
   function abrirRecorte(arquivo, conta) {
     return new Promise(function (resolver) {
       var url = URL.createObjectURL(arquivo);
+      rPrepararJanela('foto');
       $('#recorte-conta').textContent = conta || '';
       $('#recorte-conta').hidden = !conta;
       rImagem.onload = function () {
@@ -1064,6 +1096,152 @@
           var nome = (arquivo.name || 'foto').replace(/\.[^.]+$/, '') + (blob.type === 'image/webp' ? '.webp' : '.jpg');
           fim(new File([blob], nome, { type: blob.type }));
         }, function () { botao.disabled = false; fim(null); });
+      }
+      recorte.addEventListener('click', aoClicar);
+      recorte.addEventListener('cancel', aoCancelar);
+    });
+  }
+  function rPrepararJanela(tipo) {
+    var video = tipo === 'video';
+    rMidia = video ? rVideo : rImagem;
+    rImagem.hidden = video;
+    rVideo.hidden = !video;
+    $('#recorte-titulo').textContent = video ? 'Enquadrar o vídeo' : 'Enquadrar a foto';
+    $('#recorte-dica').textContent = video
+      ? 'Arraste o vídeo para escolher a parte que aparece. Use o zoom para aproximar ou afastar; afastando, o vídeo aparece inteiro com fundo branco em volta.'
+      : 'Arraste a foto para escolher a parte que aparece. Use o zoom para aproximar ou afastar; afastando, sobra fundo branco em volta.';
+    recorte.querySelector('[data-recorte="inteira"]').textContent = video ? 'Mostrar o vídeo inteiro' : 'Mostrar a foto inteira';
+    recorte.querySelector('[data-recorte="usar"]').textContent = video ? 'Usar este vídeo' : 'Usar esta foto';
+    $('#recorte-progresso').hidden = true;
+    recorte.classList.remove('gravando');
+  }
+  // Formato que o navegador consegue gravar; MP4 primeiro, porque toca em qualquer celular.
+  function gravadorVideo() {
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+    return ['video/mp4;codecs=avc1.4d002a', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      .filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || null;
+  }
+  function enquadrarVideo(fonte, conta) {
+    var vez = rFila.then(function () { return abrirRecorteVideo(fonte, conta); });
+    rFila = vez.catch(function () {});
+    return vez;
+  }
+  /* O vídeo é regravado já enquadrado em 4:5 (720×900), sem som e comprimido.
+     Sem suporte do navegador para gravar, o arquivo segue como veio. */
+  function abrirRecorteVideo(fonte, conta) {
+    var formato = gravadorVideo();
+    if (!formato) return Promise.resolve(fonte instanceof Blob ? fonte : null);
+    return new Promise(function (resolver) {
+      var local = fonte instanceof Blob;
+      var url = local ? URL.createObjectURL(fonte) : fonte;
+      var gravador = null, cancelado = false;
+      rPrepararJanela('video');
+      $('#recorte-conta').textContent = conta || '';
+      $('#recorte-conta').hidden = !conta;
+      rVideo.muted = true;
+      rVideo.loop = true;
+      if (local) rVideo.removeAttribute('crossorigin'); else rVideo.crossOrigin = 'anonymous';
+      rVideo.onloadedmetadata = function () {
+        recorte.showModal();
+        var W = rMoldura.clientWidth, H = rMoldura.clientHeight;
+        var iw = rVideo.videoWidth, ih = rVideo.videoHeight;
+        var conter = Math.min(W / iw, H / ih), cobrir = Math.max(W / iw, H / ih);
+        rEstado = { W: W, H: H, iw: iw, ih: ih, s: cobrir, x: 0, y: 0, min: conter * 0.6, max: cobrir * 4, cobrir: cobrir, conter: conter };
+        rCentralizar(cobrir, 0.5);
+        rVideo.play().catch(function () {});
+      };
+      rVideo.onerror = function () {
+        // Formato que o navegador não abre (ex.: HEVC no Windows): segue sem ajuste.
+        avisar(local ? 'Este navegador não abre esse vídeo para ajustar; ele vai sem ajuste.' : 'Não foi possível abrir este vídeo.');
+        fim(local ? fonte : null);
+      };
+      rVideo.src = url;
+      function fim(valor) {
+        recorte.removeEventListener('click', aoClicar);
+        recorte.removeEventListener('cancel', aoCancelar);
+        if (recorte.open) recorte.close();
+        rVideo.onloadedmetadata = rVideo.onerror = rVideo.onended = null;
+        rVideo.pause();
+        rVideo.removeAttribute('src');
+        rVideo.load();
+        rEstado = null;
+        rToques = {};
+        recorte.classList.remove('gravando');
+        if (local) URL.revokeObjectURL(url);
+        resolver(valor);
+      }
+      function aoCancelar(evento) { evento.preventDefault(); cancelar(); }
+      function cancelar() {
+        cancelado = true;
+        if (gravador && gravador.state !== 'inactive') gravador.stop();
+        fim(null);
+      }
+      function aoClicar(evento) {
+        var botao = evento.target.closest('[data-recorte]');
+        if (!botao || !rEstado) return;
+        var acao = botao.dataset.recorte;
+        if (acao === 'cancelar') { cancelar(); return; }
+        if (gravador) return;
+        if (acao === 'inteira') { rCentralizar(rEstado.conter, 0.5); return; }
+        if (acao === 'preencher') { rCentralizar(rEstado.cobrir, 0.5); return; }
+        gravar(botao);
+      }
+      function gravar(botao) {
+        var e = rEstado;
+        var k = VIDEO_LARGURA / e.W;
+        var tela = document.createElement('canvas');
+        tela.width = VIDEO_LARGURA;
+        tela.height = Math.round(VIDEO_LARGURA / FOTO_PROPORCAO);
+        var pincel = tela.getContext('2d');
+        function desenhar() {
+          pincel.fillStyle = '#ffffff';
+          pincel.fillRect(0, 0, tela.width, tela.height);
+          pincel.drawImage(rVideo, e.x * k, e.y * k, e.iw * e.s * k, e.ih * e.s * k);
+        }
+        var partes = [];
+        try {
+          gravador = new MediaRecorder(tela.captureStream(30), { mimeType: formato, videoBitsPerSecond: VIDEO_TAXA });
+        } catch (erro) {
+          avisar('Não foi possível processar o vídeo neste navegador.');
+          fim(local ? fonte : null);
+          return;
+        }
+        gravador.ondataavailable = function (ev) { if (ev.data && ev.data.size) partes.push(ev.data); };
+        gravador.onstop = function () {
+          if (cancelado) return;
+          var tipo = formato.split(';')[0];
+          var blob = new Blob(partes, { type: tipo });
+          var nome = (local && fonte.name ? fonte.name.replace(/\.[^.]+$/, '') : 'video') + (tipo === 'video/mp4' ? '.mp4' : '.webm');
+          fim(blob.size ? new File([blob], nome, { type: tipo }) : null);
+        };
+        recorte.classList.add('gravando');
+        botao.disabled = true;
+        var barra = $('#recorte-progresso');
+        barra.hidden = false;
+        barra.value = 0;
+        rVideo.loop = false;
+        rVideo.pause();
+        var laco = rVideo.requestVideoFrameCallback
+          ? function (f) { rVideo.requestVideoFrameCallback(f); }
+          : function (f) { requestAnimationFrame(f); };
+        function quadro() {
+          if (!gravador || gravador.state === 'inactive') return;
+          desenhar();
+          if (rVideo.duration) barra.value = Math.min(1, rVideo.currentTime / rVideo.duration);
+          laco(quadro);
+        }
+        rVideo.onended = function () {
+          desenhar();
+          botao.disabled = false;
+          if (gravador.state !== 'inactive') gravador.stop();
+        };
+        rVideo.addEventListener('seeked', function comecar() {
+          rVideo.removeEventListener('seeked', comecar);
+          desenhar();
+          gravador.start(1000);
+          rVideo.play().then(function () { laco(quadro); }, function () { cancelar(); });
+        });
+        rVideo.currentTime = 0;
       }
       recorte.addEventListener('click', aoClicar);
       recorte.addEventListener('cancel', aoCancelar);
